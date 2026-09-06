@@ -74,7 +74,9 @@ public class ExecutionWorker {
         }
 
         Path workDir = null;
+        String sandboxId = null;
         try {
+            sandboxId = executor.acquireSandbox();
             String runId = UUID.randomUUID().toString();
             workDir = Files.createTempDirectory("submission-" + runId);
 
@@ -84,7 +86,7 @@ public class ExecutionWorker {
 
             long jobStart = System.currentTimeMillis();
 
-            CompileResult compileResult = executor.compile(sourceFile, workDir);
+            CompileResult compileResult = executor.compile(sandboxId, sourceFile, workDir);
             if (!compileResult.isSuccess()) {
                 updateResult(submission, "CE", "", compileResult.stderr());
                 return;
@@ -104,7 +106,7 @@ public class ExecutionWorker {
             long totalExecProcessMs   = 0;
 
             for (TestCase tc : testCases) {
-                ExecutionResult result = executor.execute(workDir, tc.getInputData(), 2000, 256);
+                ExecutionResult result = executor.execute(sandboxId, workDir, tc.getInputData(), 2000, 256);
 
                 totalExecContainerMs += result.containerStartMs();
                 totalExecProcessMs   += result.processMs();
@@ -138,6 +140,9 @@ public class ExecutionWorker {
         } catch (Exception e) {
             updateResult(submission, "RE", "", "System error: " + e.getMessage());
         } finally {
+            if (sandboxId != null) {
+                executor.releaseSandbox(sandboxId);
+            }
             if (workDir != null) {
                 deleteDirectory(workDir.toFile());
             }

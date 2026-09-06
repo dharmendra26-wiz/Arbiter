@@ -6,6 +6,9 @@ import com.judge.worker.model.ExecutionResult;
 import java.nio.file.Path;
 
 public interface LanguageExecutor {
-    CompileResult compile(Path sourceFile, Path workDir);
-    ExecutionResult execute(Path workDir, String stdin, int timeLimitMs, int memoryLimitMb);
+    default String acquireSandbox() throws Exception { return null; }
+    default void releaseSandbox(String sandboxId) {}
+
+    CompileResult compile(String sandboxId, Path sourceFile, Path workDir);
+    ExecutionResult execute(String sandboxId, Path workDir, String stdin, int timeLimitMs, int memoryLimitMb);
 }

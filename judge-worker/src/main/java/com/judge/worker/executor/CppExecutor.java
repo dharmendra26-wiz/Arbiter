@@ -12,42 +12,49 @@ import java.util.List;
 @Component("cpp")
 public class CppExecutor implements LanguageExecutor {
 
+    private final com.judge.worker.executor.sandbox.WarmPoolManager poolManager;
+
+    public CppExecutor(com.judge.worker.executor.sandbox.WarmPoolManager poolManager) {
+        this.poolManager = poolManager;
+    }
+
     @Override
-    public CompileResult compile(Path sourceFile, Path workDir) {
+    public String acquireSandbox() throws Exception {
+        return poolManager.acquireCppContainer();
+    }
+
+    @Override
+    public void releaseSandbox(String sandboxId) {
+        poolManager.releaseCppContainer(sandboxId);
+    }
+
+    @Override
+    public CompileResult compile(String sandboxId, Path sourceFile, Path workDir) {
         try {
-            // echo __READY__ fires the moment the container is up and the shell is running.
-            // Time to beacon = pure cold-start. Time from beacon to exit = actual g++ time.
+            poolManager.copyToContainer(sandboxId, sourceFile);
+
             List<String> cmd = List.of(
-                    "docker", "run", "--rm",
-                    "--network", "none",
-                    "-v", workDir.toAbsolutePath() + ":/sandbox",
-                    "gcc:13.2-bookworm",
+                    "docker", "exec", sandboxId,
                     "sh", "-c",
-                    "echo " + DockerRunner.READY_BEACON + "; g++ -O2 -std=c++17 -o /sandbox/solution /sandbox/solution.cpp"
+                    "echo " + DockerRunner.READY_BEACON + "; g++ -O2 -std=c++17 -o /sandbox/solution /sandbox/" + sourceFile.getFileName()
             );
             DockerRunner.RunResult result = DockerRunner.run(cmd, workDir);
             return new CompileResult(result.exitCode(), result.stderr(),
                                      result.containerStartMs(), result.processMs(), result.totalMs());
-        } catch (IOException | InterruptedException e) {
+        } catch (Exception e) {
             return new CompileResult(1, e.getMessage(), 0, 0, 0);
         }
     }
 
     @Override
-    public ExecutionResult execute(Path workDir, String stdin, int timeLimitMs, int memoryLimitMb) {
+    public ExecutionResult execute(String sandboxId, Path workDir, String stdin, int timeLimitMs, int memoryLimitMb) {
         try {
-            // Write stdin to a file so we can pipe it into the container
             Path inputFile = workDir.resolve("input.txt");
             java.nio.file.Files.writeString(inputFile, stdin);
+            poolManager.copyToContainer(sandboxId, inputFile);
 
             List<String> cmd = List.of(
-                    "docker", "run", "--rm",
-                    "--network", "none",
-                    "--memory", memoryLimitMb + "m",
-                    "--cpus", "1",
-                    "--init",
-                    "-v", workDir.toAbsolutePath() + ":/sandbox",
-                    "gcc:13.2-bookworm",
+                    "docker", "exec", sandboxId,
                     "sh", "-c",
                     "timeout " + (timeLimitMs / 1000) + "s /sandbox/solution < /sandbox/input.txt"
             );
@@ -58,7 +65,7 @@ public class CppExecutor implements LanguageExecutor {
                                        (int) result.totalMs(),
                                        result.containerStartMs(), result.processMs());
 
-        } catch (IOException | InterruptedException e) {
+        } catch (Exception e) {
             return new ExecutionResult("RE", "", e.getMessage(), 0, 0, 0);
         }
     }

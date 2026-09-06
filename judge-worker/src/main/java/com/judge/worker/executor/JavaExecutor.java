@@ -14,7 +14,7 @@ public class JavaExecutor implements LanguageExecutor {
     private static final String IMAGE = "eclipse-temurin:21-jdk-alpine";
 
     @Override
-    public CompileResult compile(Path sourceFile, Path workDir) {
+    public CompileResult compile(String sandboxId, Path sourceFile, Path workDir) {
         try {
             List<String> cmd = List.of(
                     "docker", "run", "--rm",
@@ -33,7 +33,7 @@ public class JavaExecutor implements LanguageExecutor {
     }
 
     @Override
-    public ExecutionResult execute(Path workDir, String stdin, int timeLimitMs, int memoryLimitMb) {
+    public ExecutionResult execute(String sandboxId, Path workDir, String stdin, int timeLimitMs, int memoryLimitMb) {
         try {
             Path inputFile = workDir.resolve("input.txt");
             java.nio.file.Files.writeString(inputFile, stdin);
