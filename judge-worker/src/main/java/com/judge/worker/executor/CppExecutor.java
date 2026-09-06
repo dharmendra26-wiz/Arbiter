@@ -1,8 +1,8 @@
-package com.judge.api_gateway.executor;
+package com.judge.worker.executor;
 
-import com.judge.api_gateway.executor.sandbox.DockerRunner;
-import com.judge.api_gateway.model.CompileResult;
-import com.judge.api_gateway.model.ExecutionResult;
+import com.judge.worker.executor.sandbox.DockerRunner;
+import com.judge.worker.model.CompileResult;
+import com.judge.worker.model.ExecutionResult;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;

@@ -1,4 +1,4 @@
-package com.judge.api_gateway.entity;
+package com.judge.common.entity;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;

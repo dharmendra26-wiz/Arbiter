@@ -1,12 +1,12 @@
-package com.judge.api_gateway.worker;
+package com.judge.worker.worker;
 
-import com.judge.api_gateway.entity.Submission;
-import com.judge.api_gateway.entity.TestCase;
-import com.judge.api_gateway.executor.LanguageExecutor;
-import com.judge.api_gateway.model.CompileResult;
-import com.judge.api_gateway.model.ExecutionResult;
-import com.judge.api_gateway.repository.SubmissionRepository;
-import com.judge.api_gateway.repository.TestCaseRepository;
+import com.judge.common.entity.Submission;
+import com.judge.common.entity.TestCase;
+import com.judge.worker.executor.LanguageExecutor;
+import com.judge.worker.model.CompileResult;
+import com.judge.worker.model.ExecutionResult;
+import com.judge.common.repository.SubmissionRepository;
+import com.judge.common.repository.TestCaseRepository;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 

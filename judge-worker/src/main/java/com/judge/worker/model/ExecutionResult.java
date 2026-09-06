@@ -1,4 +1,4 @@
-package com.judge.api_gateway.model;
+package com.judge.worker.model;
 
 public record ExecutionResult(
         String verdict,

@@ -1,6 +1,6 @@
-package com.judge.api_gateway.repository;
+package com.judge.common.repository;
 
-import com.judge.api_gateway.entity.TestCase;
+import com.judge.common.entity.TestCase;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 

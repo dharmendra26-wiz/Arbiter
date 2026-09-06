@@ -1,4 +1,4 @@
-package com.judge.api_gateway.model;
+package com.judge.worker.model;
 
 public record CompileResult(int exitCode, String stderr) {
     public boolean isSuccess() {

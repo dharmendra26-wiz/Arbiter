@@ -1,4 +1,4 @@
-package com.judge.api_gateway.executor.sandbox;
+package com.judge.worker.executor.sandbox;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;

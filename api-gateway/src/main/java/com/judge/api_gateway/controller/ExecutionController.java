@@ -1,8 +1,8 @@
 package com.judge.api_gateway.controller;
 
-import com.judge.api_gateway.entity.Submission;
+import com.judge.common.entity.Submission;
 import com.judge.api_gateway.model.ExecutionRequest;
-import com.judge.api_gateway.repository.SubmissionRepository;
+import com.judge.common.repository.SubmissionRepository;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
