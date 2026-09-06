@@ -23,9 +23,10 @@ public class CppExecutor implements LanguageExecutor {
                     "g++", "-O2", "-std=c++17", "-o", "/sandbox/solution", "/sandbox/solution.cpp"
             );
             DockerRunner.RunResult result = DockerRunner.run(cmd, workDir);
-            return new CompileResult(result.exitCode(), result.stderr());
+            return new CompileResult(result.exitCode(), result.stderr(),
+                                     result.containerStartMs(), result.processMs(), result.totalMs());
         } catch (IOException | InterruptedException e) {
-            return new CompileResult(1, e.getMessage());
+            return new CompileResult(1, e.getMessage(), 0, 0, 0);
         }
     }
 
@@ -50,10 +51,12 @@ public class CppExecutor implements LanguageExecutor {
 
             DockerRunner.RunResult result = DockerRunner.run(cmd, workDir);
             String verdict = classifyVerdict(result.exitCode(), result.stdout(), "");
-            return new ExecutionResult(verdict, result.stdout(), result.stderr(), (int) result.elapsedMs());
+            return new ExecutionResult(verdict, result.stdout(), result.stderr(),
+                                       (int) result.totalMs(),
+                                       result.containerStartMs(), result.processMs());
 
         } catch (IOException | InterruptedException e) {
-            return new ExecutionResult("RE", "", e.getMessage(), 0);
+            return new ExecutionResult("RE", "", e.getMessage(), 0, 0, 0);
         }
     }
 

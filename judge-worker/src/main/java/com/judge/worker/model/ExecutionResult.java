@@ -4,5 +4,7 @@ public record ExecutionResult(
         String verdict,
         String stdout,
         String stderr,
-        int executionTimeMs
+        int executionTimeMs,
+        long containerStartMs,
+        long processMs
 ) {}

@@ -82,6 +82,8 @@ public class ExecutionWorker {
             Path sourceFile = workDir.resolve(filename);
             Files.writeString(sourceFile, submission.getSourceCode());
 
+            long jobStart = System.currentTimeMillis();
+
             CompileResult compileResult = executor.compile(sourceFile, workDir);
             if (!compileResult.isSuccess()) {
                 updateResult(submission, "CE", "", compileResult.stderr());
@@ -98,30 +100,40 @@ public class ExecutionWorker {
                 return;
             }
 
-            int totalTimeMs = 0;
-            int maxMemoryMb = 0;
+            long totalExecContainerMs = 0;
+            long totalExecProcessMs   = 0;
 
             for (TestCase tc : testCases) {
                 ExecutionResult result = executor.execute(workDir, tc.getInputData(), 2000, 256);
 
-                totalTimeMs += result.executionTimeMs();
+                totalExecContainerMs += result.containerStartMs();
+                totalExecProcessMs   += result.processMs();
 
                 if (!result.verdict().equals("AC")) {
                     updateResult(submission, result.verdict(), result.stdout(), result.stderr());
+                    logTiming(submissionId, submission.getLanguage(),
+                              compileResult, totalExecContainerMs, totalExecProcessMs,
+                              System.currentTimeMillis() - jobStart, result.verdict());
                     return;
                 }
 
-                String actualOutput = result.stdout().trim();
+                String actualOutput   = result.stdout().trim();
                 String expectedOutput = tc.getExpectedOutput().trim();
 
                 if (!actualOutput.equals(expectedOutput)) {
                     String waMessage = "Expected: " + expectedOutput + "\nGot: " + actualOutput;
                     updateResult(submission, "WA", result.stdout(), waMessage);
+                    logTiming(submissionId, submission.getLanguage(),
+                              compileResult, totalExecContainerMs, totalExecProcessMs,
+                              System.currentTimeMillis() - jobStart, "WA");
                     return;
                 }
             }
 
             updateResult(submission, "AC", "Passed all " + testCases.size() + " test cases!", "");
+            logTiming(submissionId, submission.getLanguage(),
+                      compileResult, totalExecContainerMs, totalExecProcessMs,
+                      System.currentTimeMillis() - jobStart, "AC");
 
         } catch (Exception e) {
             updateResult(submission, "RE", "", "System error: " + e.getMessage());
@@ -130,6 +142,28 @@ public class ExecutionWorker {
                 deleteDirectory(workDir.toFile());
             }
         }
+    }
+
+    /**
+     * Emits one structured JSON line per submission to stdout.
+     * Pipe judge-worker output through `grep TIMING` after a load test to aggregate.
+     *
+     * Example output:
+     * TIMING {"submissionId":42,"lang":"cpp","compile_cold_ms":820,"compile_proc_ms":155,
+     *          "exec_cold_ms":790,"exec_proc_ms":38,"total_ms":1830,"verdict":"AC"}
+     */
+    private void logTiming(Long submissionId, String lang, CompileResult cr,
+                           long execColdMs, long execProcMs, long totalMs, String verdict) {
+        System.out.printf(
+            "TIMING {\"submissionId\":%d,\"lang\":\"%s\"," +
+            "\"compile_cold_ms\":%d,\"compile_proc_ms\":%d," +
+            "\"exec_cold_ms\":%d,\"exec_proc_ms\":%d," +
+            "\"total_ms\":%d,\"verdict\":\"%s\"}%n",
+            submissionId, lang,
+            cr.containerStartMs(), cr.processMs(),
+            execColdMs, execProcMs,
+            totalMs, verdict
+        );
     }
 
     private void updateResult(Submission sub, String verdict, String stdout, String stderr) {
