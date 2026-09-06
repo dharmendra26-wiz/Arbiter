@@ -142,4 +142,16 @@ Worker completed:  20/20 AC verdicts
 Worker throughput: 0.6 submissions/sec (single worker)
 ```
 
-Each submission requires Docker container spawn + compile + execute (~1.7s/job). Throughput scales linearly with additional worker instances — each worker is stateless and independently polls Redis.
+**Single worker:**
+```n
+Gateway accepted:  20/20 submissions (100% success rate)
+Worker completed:  20/20 AC verdicts
+Worker throughput: 0.6 submissions/sec
+```n
+**Two workers, same host:**
+```n
+Worker completed:  20/20 AC verdicts
+Worker throughput: 0.57 submissions/sec (no improvement)
+```n
+**Finding:** Adding a second worker on the same machine yielded no throughput gain. Docker cold-start is CPU-bound — two containers spawning simultaneously saturate the local CPU. Each submission takes ~1.7s, dominated by container startup. True horizontal scaling requires separate hosts, which the stateless architecture supports.
+
