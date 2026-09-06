@@ -21,7 +21,8 @@ public class JavaExecutor implements LanguageExecutor {
                     "--network", "none",
                     "-v", workDir.toAbsolutePath() + ":/sandbox",
                     IMAGE,
-                    "javac", "/sandbox/Solution.java"
+                    "sh", "-c",
+                    "echo " + DockerRunner.READY_BEACON + "; javac /sandbox/Solution.java"
             );
             DockerRunner.RunResult result = DockerRunner.run(cmd, workDir);
             return new CompileResult(result.exitCode(), result.stderr(),

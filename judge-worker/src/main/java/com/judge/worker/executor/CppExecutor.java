@@ -15,12 +15,15 @@ public class CppExecutor implements LanguageExecutor {
     @Override
     public CompileResult compile(Path sourceFile, Path workDir) {
         try {
+            // echo __READY__ fires the moment the container is up and the shell is running.
+            // Time to beacon = pure cold-start. Time from beacon to exit = actual g++ time.
             List<String> cmd = List.of(
                     "docker", "run", "--rm",
                     "--network", "none",
                     "-v", workDir.toAbsolutePath() + ":/sandbox",
                     "gcc:13.2-bookworm",
-                    "g++", "-O2", "-std=c++17", "-o", "/sandbox/solution", "/sandbox/solution.cpp"
+                    "sh", "-c",
+                    "echo " + DockerRunner.READY_BEACON + "; g++ -O2 -std=c++17 -o /sandbox/solution /sandbox/solution.cpp"
             );
             DockerRunner.RunResult result = DockerRunner.run(cmd, workDir);
             return new CompileResult(result.exitCode(), result.stderr(),

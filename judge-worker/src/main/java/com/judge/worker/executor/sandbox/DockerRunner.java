@@ -1,7 +1,6 @@
 package com.judge.worker.executor.sandbox;
 import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.file.Path;
 import java.util.List;
@@ -9,15 +8,26 @@ import java.util.List;
 public class DockerRunner {
 
     /**
-     * containerStartMs: wall time from `docker run` command launch to the moment
-     *                   the process produces its first byte of output (stdout or stderr).
-     *                   This is the Docker cold-start cost — image layer loading,
-     *                   namespace/cgroup setup, process spawn inside the container.
+     * Prefix injected at the start of compile commands so we can detect the exact
+     * moment the container is up and the shell is running — before the real tool runs.
      *
-     * processMs:        wall time from first byte of output to process exit.
-     *                   This is the actual work done inside the container (compile or run).
+     * The compile command becomes: sh -c "echo __READY__; g++ ..."
      *
-     * totalMs:          containerStartMs + processMs — full wall clock for the docker run call.
+     * Timing split:
+     *   containerStartMs = time from `docker run` to this beacon line appearing on stdout
+     *   processMs        = time from beacon to process exit (= actual g++ or javac time)
+     *
+     * For execute commands the beacon is not needed — the program's own stdout
+     * serves as the first-byte signal, which is a good proxy for execution start.
+     */
+    public static final String READY_BEACON = "__READY__";
+
+    /**
+     * containerStartMs: wall time from `docker run` to first meaningful output.
+     *                   For compile: time to READY_BEACON (pure cold-start).
+     *                   For execute: time to first byte of program output.
+     * processMs:        time from that signal to process exit (actual tool/program work).
+     * totalMs:          containerStartMs + processMs (full wall clock).
      */
     public record RunResult(int exitCode, String stdout, String stderr,
                             long containerStartMs, long processMs, long totalMs) {}
@@ -30,17 +40,18 @@ public class DockerRunner {
         long cmdStart = System.currentTimeMillis();
         Process process = pb.start();
 
-        // Read both streams on separate threads to prevent deadlock
         StringBuilder stdoutBuf = new StringBuilder();
         StringBuilder stderrBuf  = new StringBuilder();
-        long[] firstByteMs = {-1};
+        long[] firstSignalMs = {-1};  // fires on beacon line OR first real output line
 
         Thread stdoutThread = new Thread(() -> {
             try (BufferedReader r = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
                 String line;
                 while ((line = r.readLine()) != null) {
-                    if (firstByteMs[0] == -1) firstByteMs[0] = System.currentTimeMillis();
-                    stdoutBuf.append(line).append("\n");
+                    if (firstSignalMs[0] == -1) firstSignalMs[0] = System.currentTimeMillis();
+                    if (!line.equals(READY_BEACON)) {   // filter beacon from real output
+                        stdoutBuf.append(line).append("\n");
+                    }
                 }
             } catch (IOException ignored) {}
         });
@@ -49,7 +60,7 @@ public class DockerRunner {
             try (BufferedReader r = new BufferedReader(new InputStreamReader(process.getErrorStream()))) {
                 String line;
                 while ((line = r.readLine()) != null) {
-                    if (firstByteMs[0] == -1) firstByteMs[0] = System.currentTimeMillis();
+                    if (firstSignalMs[0] == -1) firstSignalMs[0] = System.currentTimeMillis();
                     stderrBuf.append(line).append("\n");
                 }
             } catch (IOException ignored) {}
@@ -62,13 +73,10 @@ public class DockerRunner {
         stdoutThread.join();
         stderrThread.join();
 
-        long cmdEnd = System.currentTimeMillis();
+        long cmdEnd  = System.currentTimeMillis();
         long totalMs = cmdEnd - cmdStart;
-
-        // If container produced no output at all (e.g. CE with empty stderr),
-        // treat the entire duration as container startup.
-        long startMs = (firstByteMs[0] == -1) ? totalMs : (firstByteMs[0] - cmdStart);
-        long procMs  = (firstByteMs[0] == -1) ? 0       : (cmdEnd - firstByteMs[0]);
+        long startMs = (firstSignalMs[0] == -1) ? totalMs : (firstSignalMs[0] - cmdStart);
+        long procMs  = (firstSignalMs[0] == -1) ? 0       : (cmdEnd - firstSignalMs[0]);
 
         return new RunResult(exitCode, stdoutBuf.toString(), stderrBuf.toString(),
                              startMs, procMs, totalMs);
