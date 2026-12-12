@@ -134,24 +134,20 @@ curl http://localhost:8080/api/submissions/1
 
 ## Load Test Results
 
-Tested with 20 concurrent submissions against a single worker instance:
-
-```
-Gateway accepted:  20/20 submissions (100% success rate)
-Worker completed:  20/20 AC verdicts
-Worker throughput: 0.6 submissions/sec (single worker)
-```
+Tested with 20 concurrent submissions:
 
 **Single worker:**
-```n
+```
 Gateway accepted:  20/20 submissions (100% success rate)
 Worker completed:  20/20 AC verdicts
 Worker throughput: 0.6 submissions/sec
-```n
+```
+
 **Two workers, same host:**
-```n
+```
 Worker completed:  20/20 AC verdicts
 Worker throughput: 0.57 submissions/sec (no improvement)
-```n
+```
+
 **Finding:** Adding a second worker on the same machine yielded no throughput gain. Docker cold-start is CPU-bound — two containers spawning simultaneously saturate the local CPU. Each submission takes ~1.7s, dominated by container startup. True horizontal scaling requires separate hosts, which the stateless architecture supports.
 
